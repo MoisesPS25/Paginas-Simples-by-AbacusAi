@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>M.CUNHA - Calculadora de Custos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fbff;
+            color: #1e293b;
+        }
+        .bg-pastel-blue { background-color: #f0f7ff; }
+        .accent-blue { color: #0369a1; }
+        .border-soft { border-color: #e2e8f0; }
+
+        #pdf-area {
+            width: 210mm;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            position: relative;
+            min-height: 297mm;
+        }
+
+        /* Estilo da Imagem: Tamanho mantido, subida em ~2cm (aprox. 75px) */
+        .corner-image {
+            position: absolute;
+            left: 50px;
+            bottom: 155px; /* Aumentado de 80px para 155px para subir a imagem */
+            width: 320px; 
+            height: auto;
+            opacity: 1;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .pdf-text-xs { font-size: 0.7rem; }
+        .pdf-text-sm { font-size: 0.85rem; }
+
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .input-minimal {
+            border-bottom: 1px solid #cbd5e1;
+            background: transparent;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .input-minimal:focus {
+            border-bottom-color: #0ea5e9;
+        }
+
+        .profit-highlight {
+            background-color: #ecfdf5;
+            border: 1px solid #10b981;
+            color: #065f46;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            .corner-image { display: block !important; }
+        }
+    </style>
+</head>
+<body class="py-10">
+
+    <div class="max-w-5xl mx-auto px-4">
+        <div id="pdf-area" class="shadow-2xl rounded-xl border border-soft overflow-hidden">
+
+            <!-- Imagem do Avatar Posicionada -->
+            <img src="https://cdn.abacus.ai/images/d9656891-c8fd-4cc6-ab94-da8156bac279.png" class="corner-image" alt="M.Cunha Avatar">
+
+            <header class="text-center py-8 bg-pastel-blue border-b border-soft">
+                <h1 class="text-3xl font-bold accent-blue tracking-tighter">M.CUNHA</h1>
+                <p class="text-xs uppercase tracking-[0.3em] text-sky-500 font-semibold">Calculadora de custos</p>
+                <div class="text-sky-200 mt-2">● ● ●</div>
+            </header>
+
+            <div class="p-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div>
+                        <label class="text-[10px] uppercase font-bold text-sky-600">Nome da Receita</label>
+                        <input type="text" id="recipeName" placeholder="Título da Receita" class="w-full text-xl font-semibold input-minimal py-1">
+                    </div>
+                    <div>
+                        <label class="text-[10px] uppercase font-bold text-sky-600">Categoria / Itens</label>
+                        <input type="text" id="recipeCategory" placeholder="Ex: Bolos, Doces Finos..." class="w-full text-md input-minimal py-1">
+                    </div>
+                </div>
+
+                <section class="mb-10">
+                    <h3 class="text-sm font-bold accent-blue mb-4 flex items-center">
+                        <span class="mr-2">🥣</span> INGREDIENTES E INSUMOS
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left pdf-text-sm">
+                            <thead class="bg-pastel-blue text-[10px] uppercase text-sky-600 font-bold">
+                                <tr>
+                                    <th class="py-2 px-3">Material</th>
+                                    <th class="py-2 px-1 text-center">Peso Compra (g/ml)</th>
+                                    <th class="py-2 px-1 text-center">Preço Pago (R$)</th>
+                                    <th class="py-2 px-1 text-center">Val. Unit. (R$)</th>
+                                    <th class="py-2 px-1 text-center">Quant. Usada</th>
+                                    <th class="py-2 px-3 text-right">Subtotal</th>
+                                    <th class="py-2 px-1 no-print"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="ingredientsBody"></tbody>
+                        </table>
+                    </div>
+                    <button onclick="addRow('ingredient')" class="no-print mt-3 text-[11px] font-bold text-sky-600 hover:text-sky-800 uppercase flex items-center">
+                        + Adicionar Ingrediente
+                    </button>
+                </section>
+
+                <div class="grid md:grid-cols-2 gap-10">
+                    <section>
+                        <h3 class="text-sm font-bold accent-blue mb-4 flex items-center">
+                            <span class="mr-2">🔌</span> CUSTOS INDIRETOS E EMBALAGEM
+                        </h3>
+                        <table class="w-full text-left pdf-text-sm">
+                            <thead class="text-[10px] uppercase text-sky-400 border-b border-soft">
+                                <tr>
+                                    <th class="py-2 px-1">Descrição</th>
+                                    <th class="py-2 px-1 text-right">Valor (R$)</th>
+                                    <th class="py-2 px-1 no-print"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="indirectBody"></tbody>
+                        </table>
+                        <button onclick="addRow('indirect')" class="no-print mt-3 text-[11px] font-bold text-sky-600 hover:text-sky-800 uppercase">
+                            + Adicionar Custo
+                        </button>
+                    </section>
+
+                    <div class="space-y-6">
+                        <!-- Summary & Profit -->
+                        <section class="bg-pastel-blue p-6 rounded-xl border border-soft">
+                            <h3 class="text-sm font-bold accent-blue mb-4 uppercase">Valoração Final</h3>
+
+                            <div class="space-y-3 pdf-text-sm">
+                                <div class="flex justify-between items-center">
+                                    <span>Total Ingredientes:</span>
+                                    <span id="sumIngredients">R$ 0,00</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>Total Outros Custos:</span>
+                                    <span id="sumIndirect">R$ 0,00</span>
+                                </div>
+                                <div class="flex justify-between items-center pt-2 border-t border-sky-200 font-bold">
+                                    <span class="accent-blue uppercase text-xs">Custo Total do Produto:</span>
+                                    <span id="finalCost" class="text-lg text-blue-700">R$ 0,00</span>
+                                </div>
+
+                                <div class="flex justify-between items-center pt-4">
+                                    <div class="flex items-center">
+                                        <span class="mr-2 font-semibold">Margem de Lucro (%):</span>
+                                        <input type="number" id="profitMargin" value="100" oninput="calculate()" class="w-14 bg-white border border-soft rounded px-1 text-center font-bold text-blue-600">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-6 p-4 bg-blue-600 rounded-lg text-white text-center">
+                                <p class="text-[10px] uppercase tracking-widest opacity-80">Preço de Venda Sugerido (Total)</p>
+                                <p id="suggestedPrice" class="text-3xl font-black">R$ 0,00</p>
+                            </div>
+                        </section>
+
+                        <!-- Analysis per Portion -->
+                        <section class="bg-white p-6 rounded-xl border-2 border-dashed border-sky-100">
+                            <h3 class="text-sm font-bold accent-blue mb-4 uppercase flex items-center">
+                                <span class="mr-2">🍰</span> Análise por Porção
+                            </h3>
+
+                            <div class="space-y-4 pdf-text-sm">
+                                <div class="flex justify-between items-center bg-sky-50 p-2 rounded">
+                                    <span class="font-medium text-sky-700">Quantidade de Fatias:</span>
+                                    <input type="number" id="numSlices" value="10" oninput="calculate()" class="w-14 border border-sky-200 rounded px-1 text-center font-bold">
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div class="border border-soft p-3 rounded-lg bg-slate-50">
+                                        <p class="text-[9px] uppercase text-slate-400 font-bold">Custo / Fatia</p>
+                                        <p id="costPerSlice" class="text-md font-bold text-slate-600">R$ 0,00</p>
+                                    </div>
+                                    <div class="border border-soft p-3 rounded-lg bg-slate-50">
+                                        <p class="text-[9px] uppercase text-slate-400 font-bold">Venda / Fatia</p>
+                                        <p id="pricePerSlice" class="text-md font-bold text-blue-600">R$ 0,00</p>
+                                    </div>
+                                </div>
+
+                                <!-- Profit Highlight Box (Green) -->
+                                <div class="profit-highlight p-4 rounded-xl text-center">
+                                    <p class="text-[10px] uppercase font-bold tracking-wider mb-1">Lucro Estimado (Real)</p>
+                                    <div class="flex justify-center items-baseline gap-2">
+                                        <span id="profitBRL" class="text-2xl font-black">R$ 0,00</span>
+                                        <span id="profitPercentDisplay" class="text-xs font-bold opacity-70">(0%)</span>
+                                    </div>
+                                    <p class="text-[9px] mt-1 italic">Rendimento de <span id="profitPerSliceDisplay">R$ 0,00</span> por fatia</p>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <footer class="mt-16 text-center border-t border-soft pt-6">
+                    <p class="text-[10px] font-bold tracking-[0.5em] text-slate-400 uppercase">MP.ANIMATTION</p>
+                </footer>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row justify-center gap-4 mt-10 no-print">
+            <button onclick="generatePDF()" class="bg-blue-600 hover:bg-blue-700 text-white px-10 py-4 rounded-full font-bold shadow-lg transition-all flex items-center justify-center">
+                <span class="mr-2">💾</span> Gerar Relatório PDF
+            </button>
+            <button onclick="window.print()" class="bg-white border border-soft text-slate-600 px-6 py-4 rounded-full font-bold hover:bg-slate-50 transition-all">
+                Imprimir Direto
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let ingredients = [
+            { material: 'Farinha Especial', buyWeight: 1000, buyPrice: 6.50, usedWeight: 250 },
+            { material: 'Chocolate 70%', buyWeight: 1000, buyPrice: 85.00, usedWeight: 150 }
+        ];
+
+        let indirectCosts = [
+            { desc: 'Água, Luz e Gás', val: 5.00 },
+            { desc: 'Embalagem Premium', val: 3.50 }
+        ];
+
+        function addRow(type) {
+            if (type === 'ingredient') ingredients.push({ material: '', buyWeight: 0, buyPrice: 0, usedWeight: 0 });
+            else indirectCosts.push({ desc: '', val: 0 });
+            render();
+        }
+
+        function removeRow(type, index) {
+            if (type === 'ingredient') ingredients.splice(index, 1);
+            else indirectCosts.splice(index, 1);
+            render();
+        }
+
+        function updateData(type, index, field, value) {
+            if (type === 'ingredient') {
+                ingredients[index][field] = field === 'material' ? value : parseFloat(value || 0);
+            } else {
+                indirectCosts[index][field] = field === 'desc' ? value : parseFloat(value || 0);
+            }
+            calculate();
+        }
+
+        function calculate() {
+            let totalIng = 0;
+            ingredients.forEach(item => {
+                const unitVal = item.buyWeight > 0 ? (item.buyPrice / item.buyWeight) : 0;
+                item.unitValue = unitVal;
+                item.subtotal = unitVal * item.usedWeight;
+                totalIng += item.subtotal;
+            });
+
+            let totalInd = indirectCosts.reduce((sum, item) => sum + item.val, 0);
+            const totalCost = totalIng + totalInd;
+
+            const margin = parseFloat(document.getElementById('profitMargin').value || 0);
+            const suggestedTotal = totalCost * (1 + (margin / 100));
+            const profitTotal = suggestedTotal - totalCost;
+
+            document.getElementById('sumIngredients').innerText = formatMoney(totalIng);
+            document.getElementById('sumIndirect').innerText = formatMoney(totalInd);
+            document.getElementById('finalCost').innerText = formatMoney(totalCost);
+            document.getElementById('suggestedPrice').innerText = formatMoney(suggestedTotal);
+
+            const numSlices = parseFloat(document.getElementById('numSlices').value || 1);
+            const costPerSlice = totalCost / numSlices;
+            const pricePerSlice = suggestedTotal / numSlices;
+            const profitPerSlice = profitTotal / numSlices;
+
+            document.getElementById('costPerSlice').innerText = formatMoney(costPerSlice);
+            document.getElementById('pricePerSlice').innerText = formatMoney(pricePerSlice);
+            document.getElementById('profitBRL').innerText = formatMoney(profitTotal);
+            document.getElementById('profitPercentDisplay').innerText = `(${margin}%)`;
+            document.getElementById('profitPerSliceDisplay').innerText = formatMoney(profitPerSlice);
+
+            ingredients.forEach((item, i) => {
+                const row = document.getElementById(`ing-row-${i}`);
+                if (row) {
+                    row.querySelector('.unit-val').innerText = item.unitValue.toFixed(4);
+                    row.querySelector('.subtotal-val').innerText = formatMoney(item.subtotal);
+                }
+            });
+        }
+
+        function formatMoney(v) {
+            return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function render() {
+            const ingBody = document.getElementById('ingredientsBody');
+            ingBody.innerHTML = '';
+            ingredients.forEach((item, i) => {
+                const row = document.createElement('tr');
+                row.id = `ing-row-${i}`;
+                row.className = "border-b border-soft hover:bg-slate-50";
+                row.innerHTML = `
+                    <td class="py-2 px-3">
+                        <input type="text" value="${item.material}" oninput="updateData('ingredient', ${i}, 'material', this.value)" 
+                               placeholder="Material" class="w-full bg-transparent outline-none">
+                    </td>
+                    <td class="py-2 px-1">
+                        <input type="number" value="${item.buyWeight}" oninput="updateData('ingredient', ${i}, 'buyWeight', this.value)"
+                               class="w-full text-center bg-transparent outline-none">
+                    </td>
+                    <td class="py-2 px-1">
+                        <input type="number" value="${item.buyPrice}" oninput="updateData('ingredient', ${i}, 'buyPrice', this.value)"
+                               class="w-full text-center bg-transparent outline-none">
+                    </td>
+                    <td class="py-2 px-1 text-center font-mono text-[10px] text-sky-600 unit-val">0.0000</td>
+                    <td class="py-2 px-1">
+                        <input type="number" value="${item.usedWeight}" oninput="updateData('ingredient', ${i}, 'usedWeight', this.value)"
+                               class="w-full text-center font-bold text-blue-600 bg-transparent outline-none">
+                    </td>
+                    <td class="py-2 px-3 text-right font-semibold subtotal-val">R$ 0,00</td>
+                    <td class="py-2 px-1 no-print text-right">
+                        <button onclick="removeRow('ingredient', ${i})" class="text-red-300 hover:text-red-500">✕</button>
+                    </td>
+                `;
+                ingBody.appendChild(row);
+            });
+
+            const indBody = document.getElementById('indirectBody');
+            indBody.innerHTML = '';
+            indirectCosts.forEach((item, i) => {
+                const row = document.createElement('tr');
+                row.className = "border-b border-soft";
+                row.innerHTML = `
+                    <td class="py-2 px-1">
+                        <input type="text" value="${item.desc}" oninput="updateData('indirect', ${i}, 'desc', this.value)"
+                               placeholder="Descrição" class="w-full bg-transparent outline-none">
+                    </td>
+                    <td class="py-2 px-1">
+                        <input type="number" value="${item.val}" oninput="updateData('indirect', ${i}, 'val', this.value)"
+                               class="w-full text-right bg-transparent font-semibold outline-none">
+                    </td>
+                    <td class="py-2 px-1 no-print text-right">
+                        <button onclick="removeRow('indirect', ${i})" class="text-red-200 hover:text-red-500">✕</button>
+                    </td>
+                `;
+                indBody.appendChild(row);
+            });
+
+            calculate();
+        }
+
+        async function generatePDF() {
+            const { jsPDF } = window.jspdf;
+            const element = document.getElementById('pdf-area');
+            const btn = event.currentTarget;
+            btn.disabled = true;
+            btn.innerText = "Gerando PDF...";
+
+            const canvas = await html2canvas(element, {
+                scale: 2,
+                logging: false,
+                useCORS: true,
+                onclone: (clonedDoc) => {
+                    clonedDoc.querySelectorAll('input').forEach(input => {
+                        const span = clonedDoc.createElement('span');
+                        span.innerText = input.value;
+                        span.style.cssText = window.getComputedStyle(input).cssText;
+                        span.style.border = 'none';
+                        span.style.display = 'inline-block';
+                        input.parentNode.replaceChild(span, input);
+                    });
+                    clonedDoc.querySelectorAll('.no-print').forEach(el => el.style.display = 'none');
+                }
+            });
+
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const imgProps = pdf.getImageProperties(imgData);
+            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+            const fileName = document.getElementById('recipeName').value || 'M-CUNHA_Calculo';
+            pdf.save(`${fileName.replace(/\s+/g, '_')}.pdf`);
+
+            btn.disabled = false;
+            btn.innerHTML = `<span class="mr-2">💾</span> Gerar Relatório PDF`;
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>
